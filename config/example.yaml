@@ -1,0 +1,87 @@
+customer:
+  name: "Example Corp"
+  branding:
+    primary_color: "#1a365d"
+    logo_url: "/assets/logo.png"
+    welcome_message: "Ask me anything about our products and policies."
+
+data_sources:
+  - type: pdf_directory
+    path: /data/docs/
+    chunk_size: 1000
+    chunk_overlap: 200
+
+  - type: csv
+    path: /data/products.csv
+    text_columns: ["description", "specs"]
+    metadata_columns: ["product_id", "category"]
+
+  # - type: postgres
+  #   connection: ${DATABASE_URL}
+  #   query: "SELECT id, content, metadata FROM knowledge_base"
+
+  # - type: api
+  #   url: "https://api.example.com/articles"
+  #   auth: bearer ${API_KEY}
+  #   pagination: cursor
+
+ai:
+  llm:
+    provider: anthropic
+    model: claude-sonnet-4-20250514
+    temperature: 0.1
+    max_tokens: 2048
+  embedding:
+    provider: openai
+    model: text-embedding-3-small
+    dimensions: 1536
+  vector_store:
+    provider: qdrant
+    collection: customer_docs
+    # url: http://localhost:6333  # for remote Qdrant
+
+retrieval:
+  top_k: 5
+  rerank: true
+  rerank_model: cohere
+  hybrid_search: true
+  similarity_threshold: 0.7
+
+guardrails:
+  pii_redaction: true
+  pii_entities: ["PERSON", "EMAIL", "PHONE", "SSN", "CREDIT_CARD"]
+  topic_boundaries:
+    - "company products"
+    - "internal policies"
+    - "customer support"
+  blocked_topics:
+    - "competitor pricing"
+    - "legal advice"
+    - "medical diagnosis"
+  max_cost_per_query: 0.05
+  rate_limit:
+    requests_per_minute: 30
+    tokens_per_minute: 100000
+
+auth:
+  provider: none  # none | okta | auth0 | azure_ad
+  # client_id: ${OAUTH_CLIENT_ID}
+  # allowed_domains: ["example.com"]
+
+monitoring:
+  log_queries: true
+  log_level: INFO
+  metrics_port: 9090
+  cost_alerts:
+    daily_limit: 50.00
+    monthly_limit: 1000.00
+    alert_webhook: ${ALERT_WEBHOOK_URL}
+  audit:
+    enabled: true
+    retention_days: 90
+
+server:
+  host: "0.0.0.0"
+  port: 8000
+  cors_origins: ["http://localhost:3000"]
+  workers: 4

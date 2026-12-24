@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Field AI Deploy Configuration",
+  "type": "object",
+  "required": ["customer", "data_sources", "ai"],
+  "properties": {
+    "customer": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string" },
+        "branding": {
+          "type": "object",
+          "properties": {
+            "primary_color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+            "logo_url": { "type": "string" },
+            "welcome_message": { "type": "string" }
+          }
+        }
+      }
+    },
+    "data_sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["type"],
+        "properties": {
+          "type": { "enum": ["pdf_directory", "csv", "postgres", "api", "s3"] }
+        }
+      }
+    },
+    "ai": {
+      "type": "object",
+      "required": ["llm", "embedding"],
+      "properties": {
+        "llm": {
+          "type": "object",
+          "required": ["provider", "model"],
+          "properties": {
+            "provider": { "enum": ["anthropic", "openai", "litellm"] },
+            "model": { "type": "string" },
+            "temperature": { "type": "number", "minimum": 0, "maximum": 2 },
+            "max_tokens": { "type": "integer", "minimum": 1 }
+          }
+        }
+      }
+    },
+    "guardrails": {
+      "type": "object",
+      "properties": {
+        "pii_redaction": { "type": "boolean" },
+        "max_cost_per_query": { "type": "number", "minimum": 0 }
+      }
+    }
+  }
+}
