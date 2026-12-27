@@ -1,0 +1,81 @@
+# Fintech Customer Configuration
+# SOC2-ready deployment with financial data protections
+
+llm:
+  provider: anthropic
+  model: claude-sonnet-4-20250514
+  temperature: 0.0
+  max_tokens: 1500
+
+embeddings:
+  provider: openai
+  model: text-embedding-3-small
+  dimensions: 512
+
+vector_store:
+  provider: qdrant
+  collection: fintech_knowledge
+  host: ${QDRANT_HOST}
+  port: 6333
+
+sources:
+  - type: pdf
+    path: /data/compliance_docs/
+    glob: "**/*.pdf"
+  - type: postgres
+    connection: ${DATABASE_URL}
+    query: "SELECT id, title, content FROM knowledge_articles WHERE active = true"
+
+chunking:
+  strategy: fixed
+  max_chunk_size: 600
+  overlap: 100
+
+guardrails:
+  pii:
+    enabled: true
+    strict: true
+    patterns:
+      - ssn
+      - credit_card
+      - bank_account
+      - routing_number
+      - email
+      - phone
+    redaction: "[FINANCIAL_DATA_REDACTED]"
+  topics:
+    allowed:
+      - "account inquiries"
+      - "transaction history"
+      - "fee structure"
+      - "regulatory compliance"
+      - "product features"
+    blocked:
+      - "investment advice"
+      - "tax guidance"
+      - "competitor comparison"
+      - "account credentials"
+  cost:
+    daily_limit_usd: 100.00
+    per_request_max_tokens: 3000
+    rate_limit_rpm: 60
+
+api:
+  host: 0.0.0.0
+  port: 8080
+  cors_origins:
+    - "https://app.fintech-client.com"
+    - "https://admin.fintech-client.com"
+  warmup: true
+
+monitor:
+  metrics:
+    enabled: true
+    export_interval: 30
+  audit:
+    enabled: true
+    log_path: /var/log/field-deploy/audit.jsonl
+    include_responses: true
+    retention_days: 90  # SOC2 retention requirement
+    max_entries: 100000
+    rotation: daily
