@@ -1,0 +1,112 @@
+# Global E-Commerce Customer Configuration
+# Multi-region deployment with high throughput requirements
+#
+# Compliance: GDPR (EU), CCPA (US)
+# Data residency: Multi-region (US + EU)
+# Network: CDN-fronted, auto-scaling
+
+customer:
+  id: "cust_ecom_001"
+  name: "ShopStream Global"
+  tier: "enterprise"
+  environment: "production"
+  regions:
+    - "us-east-1"
+    - "eu-west-1"
+
+llm:
+  provider: "openai"
+  model: "gpt-4o-mini"  # Cost-optimized for high volume
+  max_tokens: 2048
+  temperature: 0.3
+  api_key: "${OPENAI_API_KEY}"
+  fallback:
+    provider: "anthropic"
+    model: "claude-haiku-3-5-20241022"
+    api_key: "${ANTHROPIC_API_KEY}"
+
+vector_store:
+  provider: "pinecone"
+  index: "shopstream-products"
+  environment: "us-east-1-aws"
+  api_key: "${PINECONE_API_KEY}"
+  namespace_strategy: "per_locale"  # en-US, en-GB, de-DE, fr-FR, ja-JP
+
+embedding:
+  provider: "openai"
+  model: "text-embedding-3-small"
+  dimensions: 1536
+  batch_size: 128  # High batch for catalog ingestion
+
+ingestion:
+  sources:
+    - type: "api"
+      url: "https://api.shopstream.com/v2/products"
+      auth_header: "X-API-Key: ${SHOPSTREAM_API_KEY}"
+      schedule: "*/15 * * * *"  # Every 15 minutes for inventory freshness
+      pagination: "cursor"
+    - type: "s3"
+      bucket: "shopstream-content"
+      prefix: "help-center/"
+      schedule: "0 * * * *"  # Hourly
+    - type: "webhook"
+      endpoint: "/webhooks/product-update"
+      secret: "${WEBHOOK_SECRET}"
+
+  chunking:
+    strategy: "fixed"
+    max_chunk_size: 512  # Shorter for product descriptions
+    overlap: 64
+
+guardrails:
+  pii_redaction:
+    enabled: true
+    mode: "redact"
+    entities: ["PERSON", "EMAIL", "PHONE_NUMBER", "CREDIT_CARD"]
+    gdpr_mode: true  # Right to be forgotten support
+
+  topic_filter:
+    enabled: true
+    allowed_topics:
+      - "product information"
+      - "shipping and returns"
+      - "size guides"
+      - "order status"
+      - "promotions"
+    blocked_topics:
+      - "competitor products"
+      - "internal pricing strategy"
+
+  cost_guard:
+    enabled: true
+    daily_limit_usd: 1000.00
+    per_request_limit_tokens: 2048
+    rate_limit:
+      requests_per_minute: 500
+      burst: 100
+
+monitoring:
+  health_check_interval: 10
+  metrics:
+    provider: "datadog"
+    api_key: "${DD_API_KEY}"
+    tags: ["customer:shopstream", "env:prod"]
+  alerting:
+    pagerduty_key: "${PD_KEY}"
+    sla:
+      p99_latency_ms: 1500  # Tight for e-commerce UX
+      uptime_pct: 99.99
+      error_rate_pct: 0.05
+
+auth:
+  provider: "jwt"
+  jwks_url: "https://auth.shopstream.com/.well-known/jwks.json"
+  issuer: "https://auth.shopstream.com"
+  audience: "shopstream-rag"
+
+caching:
+  enabled: true
+  provider: "redis"
+  url: "${REDIS_URL}"
+  ttl_seconds: 300  # 5 min cache for product queries
+  invalidation: "webhook"  # Clear on product updates
