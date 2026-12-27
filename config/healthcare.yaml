@@ -1,0 +1,78 @@
+# Healthcare Customer Configuration
+# HIPAA-compliant deployment with strict PII controls
+
+llm:
+  provider: anthropic
+  model: claude-sonnet-4-20250514
+  temperature: 0.1
+  max_tokens: 2048
+
+embeddings:
+  provider: openai
+  model: text-embedding-3-small
+  dimensions: 512
+
+vector_store:
+  provider: qdrant
+  collection: healthcare_docs
+  host: ${QDRANT_HOST}
+  port: 6333
+
+sources:
+  - type: pdf
+    path: /data/medical_docs/
+    glob: "**/*.pdf"
+  - type: csv
+    path: /data/patient_faqs.csv
+    encoding: utf-8
+
+chunking:
+  strategy: semantic
+  max_chunk_size: 800
+  overlap: 150
+
+guardrails:
+  pii:
+    enabled: true
+    strict: true
+    patterns:
+      - ssn
+      - phone
+      - email
+      - medical_record_number
+      - date_of_birth
+    redaction: "[REDACTED]"
+  topics:
+    allowed:
+      - "medication information"
+      - "treatment protocols"
+      - "insurance coverage"
+      - "appointment scheduling"
+      - "lab results interpretation"
+    blocked:
+      - "diagnosis recommendation"
+      - "prescription advice"
+      - "legal counsel"
+  cost:
+    daily_limit_usd: 50.00
+    per_request_max_tokens: 4096
+    rate_limit_rpm: 30
+
+api:
+  host: 0.0.0.0
+  port: 8080
+  cors_origins:
+    - "https://portal.healthcare-client.com"
+  warmup: true
+  warmup_query: "What services are available?"
+
+monitor:
+  metrics:
+    enabled: true
+    export_interval: 60
+  audit:
+    enabled: true
+    log_path: /var/log/field-deploy/audit.jsonl
+    include_responses: false  # HIPAA: don't log PHI
+    max_entries: 50000
+    rotation: daily
