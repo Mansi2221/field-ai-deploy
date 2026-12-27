@@ -1,0 +1,53 @@
+# Alert rules for field deployment monitoring
+groups:
+  - name: field-ai-deploy
+    rules:
+      - alert: APIHighLatency
+        expr: histogram_quantile(0.95, rate(request_duration_seconds_bucket[5m])) > 5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API p95 latency above 5s"
+          description: "The 95th percentile latency is {{ $value }}s"
+
+      - alert: APIErrorRate
+        expr: rate(request_errors_total[5m]) / rate(request_total[5m]) > 0.05
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "API error rate above 5%"
+          description: "Error rate is {{ $value | humanizePercentage }}"
+
+      - alert: HighMemoryUsage
+        expr: container_memory_usage_bytes / container_spec_memory_limit_bytes > 0.85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container memory usage above 85%"
+
+      - alert: QdrantUnhealthy
+        expr: up{job="qdrant"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Qdrant vector store is unreachable"
+
+      - alert: DailyTokenBudgetExhausted
+        expr: daily_token_cost_usd > daily_token_limit_usd * 0.9
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Daily LLM token budget 90% consumed"
+
+      - alert: GuardrailBlockRate
+        expr: rate(guardrail_blocks_total[1h]) > 10
+        for: 5m
+        labels:
+          severity: info
+        annotations:
+          summary: "High guardrail block rate — possible misconfiguration"
