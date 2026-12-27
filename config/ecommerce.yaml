@@ -1,0 +1,80 @@
+# E-commerce Customer Configuration
+# Product support chatbot with order lookup integration
+
+llm:
+  provider: anthropic
+  model: claude-haiku-4-20250514
+  temperature: 0.3
+  max_tokens: 1000
+
+embeddings:
+  provider: openai
+  model: text-embedding-3-small
+  dimensions: 256
+
+vector_store:
+  provider: qdrant
+  collection: ecommerce_support
+  host: ${QDRANT_HOST}
+  port: 6333
+
+sources:
+  - type: pdf
+    path: /data/product_catalog/
+    glob: "*.pdf"
+  - type: csv
+    path: /data/faq.csv
+    encoding: utf-8
+  - type: api
+    endpoint: ${PRODUCT_API_URL}/products
+    auth: bearer ${PRODUCT_API_KEY}
+    refresh_interval: 3600
+
+chunking:
+  strategy: fixed
+  max_chunk_size: 500
+  overlap: 75
+
+guardrails:
+  pii:
+    enabled: true
+    patterns:
+      - email
+      - phone
+      - credit_card
+    redaction: "***"
+  topics:
+    allowed:
+      - "product information"
+      - "order status"
+      - "returns and refunds"
+      - "shipping"
+      - "size guides"
+      - "promotions"
+    blocked:
+      - "competitor products"
+      - "internal pricing"
+  cost:
+    daily_limit_usd: 200.00
+    per_request_max_tokens: 2000
+    rate_limit_rpm: 120
+
+api:
+  host: 0.0.0.0
+  port: 8080
+  cors_origins:
+    - "https://shop.ecommerce-client.com"
+    - "https://support.ecommerce-client.com"
+  warmup: true
+  warmup_query: "What is your return policy?"
+
+monitor:
+  metrics:
+    enabled: true
+    export_interval: 60
+  audit:
+    enabled: true
+    log_path: /var/log/field-deploy/audit.jsonl
+    include_responses: true
+    max_entries: 200000
+    rotation: hourly  # high traffic
